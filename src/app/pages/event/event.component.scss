@@ -155,6 +155,7 @@
 
 .main-col {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   min-width: 0;
 }
@@ -166,6 +167,8 @@
 
 .rich {
   color: var(--text-muted);
+  // Texto pegado con &nbsp; no debe ensanchar la columna (tapaba la tarjeta de compra).
+  overflow-wrap: anywhere;
   font-size: 1.05rem;
   line-height: 1.7;
 
