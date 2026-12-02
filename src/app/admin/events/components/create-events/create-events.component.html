@@ -39,11 +39,7 @@
                 <p class="adm-hint">Desde ese momento no se apartan ni compran entradas. Vacío: sin cierre.</p>
             </div>
 
-            <div class="adm-field">
-                <label for="ev-capacidad">Capacidad</label>
-                <input pInputText id="ev-capacidad" type="number" min="1" step="1" formControlName="capacity" />
-                <p class="adm-hint">Personas en total, con el acceso de las botellas.</p>
-            </div>
+            <app-capacidad-campo [control]="eventsForm.controls.capacity" [category]="eventsForm.controls.category.value" />
         </div>
 
         <div class="adm-grid">

@@ -1,3 +1,4 @@
+import { CapacidadCampoComponent } from '../../../../shared/components/capacidad-campo/capacidad-campo.component';
 import { DropFilesDirective } from '../../../../shared/directives/drop-files.directive';
 import { cierreVentaIso } from '../../../../@core/utils/event-utils';
 import { CommonModule } from '@angular/common';
@@ -17,7 +18,7 @@ import { ToggleSwitch } from 'primeng/toggleswitch';
 
 @Component({
   selector: 'app-create-events',
-  imports: [DropFilesDirective, 
+  imports: [CapacidadCampoComponent, DropFilesDirective, 
     CommonModule,
     InputText,
     ButtonModule,

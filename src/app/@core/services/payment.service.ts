@@ -10,6 +10,8 @@ export interface ReporteEvento {
   consumo: { nombre: string; tipo: string; botella: boolean; cantidad: number; total: number }[];
   pagos: { estado: string; cantidad: number; total: number }[];
   totales: { entradas: number; consumo: number; general: number };
+  /** Preventa fuera del sistema: puestos marcados "por fuera" en el mapa, por zona. Sin monto. */
+  porFuera?: { total: number; zonas: { nombre: string; cantidad: number }[] };
 }
 
 /** GET /entrada/:firma: lo que ve quien recibe el enlace de su entrada. */

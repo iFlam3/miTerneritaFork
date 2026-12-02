@@ -60,6 +60,7 @@ import { byDateAsc, CATEGORY_LABEL, EventCategory, formatTime12, parseEventDate 
               <dl class="cifras">
                 <div><dt>Aforo</dt><dd>{{ r.evento.capacidad }}</dd></div>
                 <div><dt>Entradas emitidas</dt><dd>{{ r.evento.vendidas }}</dd></div>
+                <div><dt>Por fuera</dt><dd>{{ r.porFuera?.total ?? 0 }}</dd></div>
                 <div><dt>Restantes</dt><dd>{{ restantes() }}</dd></div>
               </dl>
             </header>
@@ -82,6 +83,23 @@ import { byDateAsc, CATEGORY_LABEL, EventCategory, formatTime12, parseEventDate 
               }
               <p class="subtotal">Total entradas <strong>\${{ r.totales.entradas | number: '1.2-2' }}</strong></p>
             </section>
+
+            @if (r.porFuera?.total) {
+              <section>
+                <h3>Vendidas por fuera (preventa)</h3>
+                <ul class="lineas">
+                  @for (z of r.porFuera!.zonas; track z.nombre) {
+                    <li>
+                      <span class="nombre">{{ z.nombre }}</span>
+                      <span class="puntos" aria-hidden="true"></span>
+                      <span class="cant">{{ z.cantidad }} {{ z.cantidad === 1 ? 'entrada' : 'entradas' }}</span>
+                    </li>
+                  }
+                </ul>
+                <p class="subtotal">Total por fuera <strong>{{ r.porFuera!.total }} {{ r.porFuera!.total === 1 ? 'entrada' : 'entradas' }}</strong></p>
+                <p class="nota">Puestos marcados como vendidos por fuera en Admin → Salón. No suman al total en dólares.</p>
+              </section>
+            }
 
             <section>
               <h3>Consumo</h3>
@@ -384,7 +402,8 @@ export class ReportesComponent {
   readonly fechaReporte = computed(() => parseEventDate(this.reporte()?.evento.fecha));
   readonly restantes = computed(() => {
     const e = this.reporte()?.evento;
-    return e ? Math.max(e.capacidad - e.vendidas, 0) : 0;
+    const fuera = this.reporte()?.porFuera?.total ?? 0;
+    return e ? Math.max(e.capacidad - e.vendidas - fuera, 0) : 0;
   });
 
   fecha(ev: Event) {
