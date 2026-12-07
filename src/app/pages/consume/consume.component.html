@@ -5,13 +5,14 @@
 }
 
 <div class="tm-container tm-flow">
-    <app-purchase-steps [current]="1" [eventId]="idEvent" />
+    <!-- Ticketera externa: no hay apartado de entradas, así que tampoco temporizador -->
+    <app-purchase-steps [current]="1" [eventId]="idEvent" [soloConsumo]="externa()" [showTimer]="selected.length > 0 || (!!menu() && !externa())" />
 
     <header class="tm-flow-head">
         <div>
             <p class="tm-eyebrow">Consumo</p>
             <h1>{{ name() }}</h1>
-            <p class="meta">Aparta tu comida y bebida desde ahora. Es opcional.</p>
+            <p class="meta">{{ externa() ? 'Asegura tu comida y bebida para la noche.' : 'Aparta tu comida y bebida desde ahora. Es opcional.' }}</p>
         </div>
     </header>
 
@@ -22,6 +23,24 @@
                     <div class="tm-skeleton option-skeleton"></div>
                 }
             } @else {
+                @if (externa()) {
+                    <div class="externa">
+                        <p class="tm-note"><i class="pi pi-info-circle" aria-hidden="true"></i> Las entradas se venden en {{ ticketera() }} y te las pedirán en la puerta. Aquí aseguras tu consumo.</p>
+                        <div class="personas" role="group" aria-labelledby="personas-titulo">
+                            <div>
+                                <strong id="personas-titulo">¿Para cuántas personas?</strong>
+                                @if (minimoPorPersona()) {
+                                    <small>Consumo mínimo {{ ref(minimoPorPersona()) }} por persona</small>
+                                }
+                            </div>
+                            <div class="tm-qty">
+                                <button type="button" aria-label="Una persona menos" [disabled]="personas() <= 1" (click)="cambiarPersonas(-1)"><i class="pi pi-minus"></i></button>
+                                <output aria-live="polite">{{ personas() }}</output>
+                                <button type="button" aria-label="Una persona más" [disabled]="personas() >= maxPersonas" (click)="cambiarPersonas(1)"><i class="pi pi-plus"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                }
                 <div class="filtros" role="group" aria-label="Filtrar la carta">
                     @for (f of filtros; track f.valor) {
                         @if (conteo()[f.valor]) {
@@ -54,7 +73,15 @@
                                     }
                                 </div>
                                 <div class="foot">
-                                    <strong>${{ p.precioUsd | number: '1.2-2' }}</strong>
+                                    @if (!externa()) {
+                                        <strong>${{ p.precioUsd | number: '1.2-2' }}</strong>
+                                    } @else {
+                                        @if (bs(p.precioUsd); as precioBs) {
+                                            <span class="precio"><strong>Bs {{ precioBs | number: '1.2-2' }}</strong><small>REF {{ p.precioUsd | number: '1.2-2' }}</small></span>
+                                        } @else {
+                                            <strong>REF {{ p.precioUsd | number: '1.2-2' }}</strong>
+                                        }
+                                    }
                                     @if (qty(p) === 0) {
                                         <button type="button" class="tm-btn tm-btn--soft tm-btn--sm" (click)="add(p)"><i class="pi pi-plus"></i> Agregar</button>
                                     } @else {
@@ -72,7 +99,7 @@
                     <div class="tm-empty">
                         <span class="tm-empty-icon"><i class="pi pi-shopping-bag"></i></span>
                         <h3>La carta aún no está disponible</h3>
-                        <p>Puedes continuar con tus entradas.</p>
+                        <p>{{ externa() ? 'Vuelve pronto para asegurar tu consumo.' : 'Puedes continuar con tus entradas.' }}</p>
                     </div>
                 }
             }
@@ -82,23 +109,70 @@
             <div class="tm-card tm-card--pad summary-card">
                 <h2>Tu compra</h2>
 
-                <app-price-summary [entradas]="selected" [consumo]="lineas()" [asientos]="asientos" vacio="Agrega una entrada o una botella con acceso." />
+                @if (externa() && minimo()) {
+                    <div class="minimo" [class.is-ok]="faltante() === 0">
+                        <p class="minimo-cifras">
+                            <span><strong>{{ monto(totalConsumo()) }}</strong> de {{ monto(minimo()) }} mínimo</span>
+                            @if (tasa()) {
+                                <small>{{ ref(totalConsumo()) }} de {{ ref(minimo()) }}</small>
+                            }
+                        </p>
+                        <div
+                            class="minimo-barra"
+                            role="progressbar"
+                            aria-label="Consumo mínimo"
+                            aria-valuemin="0"
+                            [attr.aria-valuemax]="minimo()"
+                            [attr.aria-valuenow]="minimo() - faltante()"
+                            [attr.aria-valuetext]="monto(totalConsumo()) + ' de ' + monto(minimo())"
+                        >
+                            <span [style.width.%]="avance()"></span>
+                        </div>
+                        <p class="minimo-estado" aria-live="polite">
+                            @if (faltante() === 0) {
+                                <i class="pi pi-check-circle" aria-hidden="true"></i> Mínimo cubierto para {{ personas() }} {{ personas() === 1 ? 'persona' : 'personas' }}
+                            } @else {
+                                Te faltan {{ monto(faltante()) }}@if (tasa()) { ({{ ref(faltante()) }})}
+                            }
+                        </p>
+                    </div>
+                }
 
-                <button type="button" class="tm-btn tm-btn--primary tm-btn--block tm-btn--lg continue" (click)="continue()">
+                <app-price-summary
+                    [entradas]="selected"
+                    [consumo]="lineas()"
+                    [asientos]="asientos"
+                    [paraPersonas]="externa() ? personas() : 0"
+                    [vacio]="externa() ? 'Agrega comida o bebida para asegurar tu consumo.' : 'Agrega una entrada o una botella con acceso.'"
+                />
+
+                <button type="button" class="tm-btn tm-btn--primary tm-btn--block tm-btn--lg continue" [disabled]="externa() && !listo()" (click)="continue()">
                     Continuar <i class="pi pi-arrow-right"></i>
                 </button>
-                <button type="button" class="tm-btn tm-btn--ghost tm-btn--block" (click)="back()">Volver a entradas</button>
-                <p class="tm-hint center">Precios expresados en dólares (USD).</p>
+                <button type="button" class="tm-btn tm-btn--ghost tm-btn--block" (click)="back()">{{ externa() ? 'Volver al evento' : 'Volver a entradas' }}</button>
+                <p class="tm-hint center">
+                    {{ !externa() ? 'Precios expresados en dólares (USD).' : tasa() ? 'Precios en bolívares a la tasa BCV del día; REF en dólares.' : 'Precios de referencia en dólares (REF).' }}
+                </p>
             </div>
         </aside>
     </div>
 </div>
 
 <!-- Siempre a mano: el consumo es opcional y la carta puede ser larga -->
-<div class="tm-mobile-bar" [class.is-visible]="!loading() && (entradas() > 0 || lineas().length > 0)">
-    <div>
-        <small>{{ entradas() }} {{ entradas() === 1 ? 'entrada' : 'entradas' }}{{ lineas().length ? ' + consumo' : '' }}</small>
-        <strong>${{ total() | number: '1.2-2' }}</strong>
-    </div>
-    <button type="button" class="tm-btn tm-btn--primary" (click)="continue()">{{ lineas().length ? 'Continuar' : 'Seguir sin consumo' }} <i class="pi pi-arrow-right"></i></button>
+<div class="tm-mobile-bar" [class.is-visible]="!loading() && (externa() || entradas() > 0 || lineas().length > 0)">
+    @if (externa()) {
+        <!-- Ticketera externa: cuánto falta para el mínimo (el aviso para lectores de pantalla está en el resumen) -->
+        <div class="barra-minimo">
+            <small>{{ faltante() === 0 ? 'Mínimo cubierto' : 'Te faltan ' + monto(faltante()) }}</small>
+            <strong>{{ monto(totalConsumo()) }}</strong>
+            <span class="mini-barra" [class.is-ok]="faltante() === 0" aria-hidden="true"><span [style.width.%]="avance()"></span></span>
+        </div>
+        <button type="button" class="tm-btn tm-btn--primary" [disabled]="!listo()" (click)="continue()">Continuar <i class="pi pi-arrow-right"></i></button>
+    } @else {
+        <div>
+            <small>{{ entradas() }} {{ entradas() === 1 ? 'entrada' : 'entradas' }}{{ lineas().length ? ' + consumo' : '' }}</small>
+            <strong>${{ total() | number: '1.2-2' }}</strong>
+        </div>
+        <button type="button" class="tm-btn tm-btn--primary" (click)="continue()">{{ lineas().length ? 'Continuar' : 'Seguir sin consumo' }} <i class="pi pi-arrow-right"></i></button>
+    }
 </div>

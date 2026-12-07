@@ -44,7 +44,9 @@
             <div class="head">
                 <div class="chips">
                     <span class="tm-chip tm-chip--primary"><i [class]="categoryIcon()"></i>{{ categoryLabel() }}</span>
-                    @if (ev.consumo === 1) {
+                    @if (externa()) {
+                        <span class="tm-chip"><i class="pi pi-ticket"></i>Entradas en {{ ticketera() }}</span>
+                    } @else if (ev.consumo === 1) {
                         <span class="tm-chip"><i class="pi pi-shopping-bag"></i>Incluye consumo</span>
                     }
                 </div>
@@ -72,7 +74,7 @@
                     </li>
                 </ul>
 
-                @if (cupo(); as c) {
+                @if (!externa() && cupo(); as c) {
                     <p class="staff-cupo" [class.agotado]="c.restantes === 0">
                         <i class="pi pi-ticket"></i>
                         <strong>{{ c.restantes }}</strong> de {{ c.capacidad }} entradas restantes
@@ -83,7 +85,14 @@
                     </p>
                 }
                 <div class="head-actions">
-                    @if (!isPast()) {
+                    @if (!isPast() && externa()) {
+                        <button type="button" class="tm-btn tm-btn--primary tm-btn--lg" (click)="asegurarConsumo(ev.idEvents)">
+                            <i class="pi pi-shopping-bag"></i> Asegura tu consumo
+                        </button>
+                        <a class="tm-btn tm-btn--ghost tm-btn--lg" [href]="ev.ticketeraUrl" target="_blank" rel="noopener noreferrer">
+                            Comprar entrada en {{ ticketera() }} <i class="pi pi-external-link"></i><span class="sr-only"> (se abre en otra pestaña)</span>
+                        </a>
+                    } @else if (!isPast()) {
                         <button type="button" class="tm-btn tm-btn--primary tm-btn--lg" [class.is-soldout]="agotado()" [disabled]="agotado() || sinEntradas()" (click)="goToEventTicket(ev.idEvents)">
                             <i class="pi pi-ticket"></i> {{ agotado() ? 'SOLD OUT' : sinEntradas() ? 'Muy pronto' : 'Comprar entradas' }}
                         </button>
@@ -92,6 +101,9 @@
                         <i class="pi pi-share-alt"></i> Compartir
                     </button>
                 </div>
+                @if (!isPast() && externa()) {
+                    <p class="tm-note ticketera-nota"><i class="pi pi-info-circle" aria-hidden="true"></i> Las entradas se venden en {{ ticketera() }} y te las pedirán en la puerta. Aquí aseguras tu consumo.</p>
+                }
             </div>
         </div>
     </section>
@@ -118,7 +130,7 @@
                 <div class="rich" [innerHTML]="ev.description"></div>
             </article>
 
-            @if (!isPast()) {
+            @if (!isPast() && !externa()) {
                 <article class="tm-card tm-card--pad block">
                     <h2>Entradas disponibles</h2>
                     @if (tickets().length) {
@@ -160,34 +172,60 @@
         @if (!isPast()) {
             <aside class="side-col">
                 <div class="tm-card tm-card--pad buy-card">
-                    <small class="tm-muted">Entradas desde</small>
-                    <p class="buy-price">
-                        @if (minPrice() !== null) {
-                            ${{ minPrice() | number: '1.2-2' }}
-                        } @else {
-                            Muy pronto
-                        }
-                    </p>
-                    <p class="buy-date">{{ day() | date: "EEE d 'de' MMM" | capFirst }} · {{ time() }}</p>
-                    <button type="button" class="tm-btn tm-btn--primary tm-btn--block tm-btn--lg" [class.is-soldout]="agotado()" [disabled]="agotado() || sinEntradas()" (click)="goToEventTicket(ev.idEvents)">
-                        <i class="pi pi-ticket"></i> {{ agotado() ? 'SOLD OUT' : sinEntradas() ? 'Muy pronto' : 'Comprar entradas' }}
-                    </button>
-                    <ul class="assurances">
-                        <li><i class="pi pi-shield"></i> Pago verificado por nuestro equipo</li>
-                        <li><i class="pi pi-envelope"></i> Recibes tus entradas por correo</li>
-                        <li><i class="pi pi-clock"></i> Tienes 20 minutos para completar la compra</li>
-                    </ul>
+                    @if (externa()) {
+                        <small class="tm-muted">Consumo pre-pagado</small>
+                        <p class="buy-date">{{ day() | date: "EEE d 'de' MMM" | capFirst }} · {{ time() }}</p>
+                        <button type="button" class="tm-btn tm-btn--primary tm-btn--block tm-btn--lg" (click)="asegurarConsumo(ev.idEvents)">
+                            <i class="pi pi-shopping-bag"></i> Asegura tu consumo
+                        </button>
+                        <a class="tm-btn tm-btn--ghost tm-btn--block ticketera-link" [href]="ev.ticketeraUrl" target="_blank" rel="noopener noreferrer">
+                            Comprar entrada en {{ ticketera() }} <i class="pi pi-external-link"></i><span class="sr-only"> (se abre en otra pestaña)</span>
+                        </a>
+                        <ul class="assurances">
+                            <li><i class="pi pi-ticket"></i> La entrada se compra aparte en {{ ticketera() }}: te la pedirán en la puerta</li>
+                            <li><i class="pi pi-shield"></i> Pago verificado por nuestro equipo</li>
+                            <li><i class="pi pi-envelope"></i> Recibes tu QR de consumo por correo</li>
+                        </ul>
+                    } @else {
+                        <small class="tm-muted">Entradas desde</small>
+                        <p class="buy-price">
+                            @if (minPrice() !== null) {
+                                ${{ minPrice() | number: '1.2-2' }}
+                            } @else {
+                                Muy pronto
+                            }
+                        </p>
+                        <p class="buy-date">{{ day() | date: "EEE d 'de' MMM" | capFirst }} · {{ time() }}</p>
+                        <button type="button" class="tm-btn tm-btn--primary tm-btn--block tm-btn--lg" [class.is-soldout]="agotado()" [disabled]="agotado() || sinEntradas()" (click)="goToEventTicket(ev.idEvents)">
+                            <i class="pi pi-ticket"></i> {{ agotado() ? 'SOLD OUT' : sinEntradas() ? 'Muy pronto' : 'Comprar entradas' }}
+                        </button>
+                        <ul class="assurances">
+                            <li><i class="pi pi-shield"></i> Pago verificado por nuestro equipo</li>
+                            <li><i class="pi pi-envelope"></i> Recibes tus entradas por correo</li>
+                            <li><i class="pi pi-clock"></i> Tienes 20 minutos para completar la compra</li>
+                        </ul>
+                    }
                 </div>
             </aside>
 
             <div class="mobile-buy">
-                <div>
-                    <small>Desde</small>
-                    <strong>{{ minPrice() !== null ? '$' + (minPrice() | number: '1.0-2') : 'Muy pronto' }}</strong>
-                </div>
-                <button type="button" class="tm-btn tm-btn--primary" [class.is-soldout]="agotado()" [disabled]="agotado() || sinEntradas()" (click)="goToEventTicket(ev.idEvents)">
-                    <i class="pi pi-ticket"></i> {{ agotado() ? 'SOLD OUT' : sinEntradas() ? 'Muy pronto' : 'Comprar entradas' }}
-                </button>
+                @if (externa()) {
+                    <div class="mobile-ticketera">
+                        <small>Entrada aparte en</small>
+                        <strong>{{ ticketera() }}</strong>
+                    </div>
+                    <button type="button" class="tm-btn tm-btn--primary" (click)="asegurarConsumo(ev.idEvents)">
+                        <i class="pi pi-shopping-bag"></i> Asegura tu consumo
+                    </button>
+                } @else {
+                    <div>
+                        <small>Desde</small>
+                        <strong>{{ minPrice() !== null ? '$' + (minPrice() | number: '1.0-2') : 'Muy pronto' }}</strong>
+                    </div>
+                    <button type="button" class="tm-btn tm-btn--primary" [class.is-soldout]="agotado()" [disabled]="agotado() || sinEntradas()" (click)="goToEventTicket(ev.idEvents)">
+                        <i class="pi pi-ticket"></i> {{ agotado() ? 'SOLD OUT' : sinEntradas() ? 'Muy pronto' : 'Comprar entradas' }}
+                    </button>
+                }
             </div>
         }
     </section>

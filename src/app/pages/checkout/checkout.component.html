@@ -3,13 +3,13 @@
 </div>
 
 <div class="tm-container tm-flow">
-    <app-purchase-steps [current]="2" [eventId]="idEvents" />
+    <app-purchase-steps [current]="2" [eventId]="idEvents" [soloConsumo]="externa" [showTimer]="!externa" />
 
     <header class="tm-flow-head">
         <div>
             <p class="tm-eyebrow">Paso 3 de 4</p>
             <h1>Confirma tus datos</h1>
-            <p class="meta">Los usaremos para enviarte tus entradas y validar tu pago.</p>
+            <p class="meta">Los usaremos para enviarte {{ externa ? 'tu QR de consumo' : 'tus entradas' }} y validar tu pago.</p>
         </div>
     </header>
 
@@ -70,7 +70,7 @@
                     @if (invalid('email')) {
                         <p class="tm-error">Ingresa un correo válido.</p>
                     } @else {
-                        <p class="tm-hint">Aquí te enviaremos tus entradas.</p>
+                        <p class="tm-hint">Aquí te enviaremos {{ externa ? 'tu QR de consumo' : 'tus entradas' }}.</p>
                     }
                 </div>
 
@@ -98,7 +98,11 @@
                     </div>
                 </div>
 
-                <app-price-summary [entradas]="selected" [consumo]="consumo" [asientos]="asientos" />
+                @if (externa && event()) {
+                    <p class="tm-note"><i class="pi pi-info-circle" aria-hidden="true"></i> Las entradas se venden en {{ ticketera() }} y te las pedirán en la puerta. Aquí aseguras tu consumo.</p>
+                }
+
+                <app-price-summary [entradas]="selected" [consumo]="consumo" [asientos]="asientos" [paraPersonas]="personas" />
             </div>
         </aside>
     </div>

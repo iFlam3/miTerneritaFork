@@ -113,6 +113,11 @@
   text-align: center;
 }
 
+// Aviso en el resumen (ticketera externa: la entrada se compra aparte)
+.tm-flow .summary-card .tm-note {
+  margin: 0.75rem 0 1rem;
+}
+
 // ---- Barra inferior móvil ----
 .tm-mobile-bar {
   display: none;

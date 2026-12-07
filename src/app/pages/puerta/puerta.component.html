@@ -173,6 +173,9 @@
         @if (ficha(); as f) {
             <div class="hoja" role="dialog" aria-modal="true" aria-labelledby="p-comprador">
                 <div class="hoja-cuerpo">
+                    @if (f.ticketeraUrl) {
+                        <p class="banda" data-tono="info"><i class="pi pi-ticket"></i> Consumo pre-pagado · La entrada es aparte ({{ ticketera(f.ticketeraUrl) }}): verifícala antes de dejar pasar</p>
+                    }
                     @if (f.agotada) {
                         <p class="banda" data-tono="aviso"><i class="pi pi-exclamation-triangle"></i> Todas las entradas ya fueron utilizadas</p>
                     }
@@ -208,7 +211,7 @@
                                 <div><dt>Puestos</dt><dd class="fuerte">{{ f.asientos.join(', ') }}</dd></div>
                             }
                             @for (t of f.entradas; track t.idTicket) {
-                                <div><dt>{{ t.tipo }}</dt><dd>{{ t.cantidad }} {{ t.cantidad === 1 ? 'entrada' : 'entradas' }}</dd></div>
+                                <div><dt>{{ t.tipo }}</dt><dd>{{ t.cantidad }} {{ f.ticketeraUrl ? (t.cantidad === 1 ? 'persona' : 'personas') : t.cantidad === 1 ? 'entrada' : 'entradas' }}</dd></div>
                             }
                         </dl>
                         <h4>Consumo</h4>

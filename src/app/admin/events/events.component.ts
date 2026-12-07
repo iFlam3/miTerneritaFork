@@ -5,7 +5,7 @@ import { catchError, debounceTime, defaultIfEmpty, forkJoin, map, merge, Observa
 import { TicketsService } from '../../@core/services/tickets.service';
 import { Ticket } from '../../@core/models/ticket.model';
 import { CatalogoGridComponent, ItemCatalogo } from '../../shared/components/catalogo-grid/catalogo-grid.component';
-import { formatTime12, isPastEvent, parseEventDate } from '../../@core/utils/event-utils';
+import { formatTime12, isPastEvent, parseEventDate, ticketeraHost } from '../../@core/utils/event-utils';
 import { DialogService, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { CreateEventsComponent } from './components/create-events/create-events.component';
 import { UpdateEventsComponent } from './components/update-events/update-events.component';
@@ -76,14 +76,16 @@ export class EventsComponent implements OnInit{
               .filter(Boolean)
               .join(' · '),
             precio: null,
-            // Entradas restantes: el panel solo lo ve el personal.
-            pie: cupos[e.idEvents]
+            // Entradas restantes: el panel solo lo ve el personal. Con ticketera externa no hay aforo propio.
+            pie: e.ticketeraUrl
+              ? `Entradas en ${ticketeraHost(e.ticketeraUrl)} · Solo consumo`
+              : cupos[e.idEvents]
               ? `Quedan ${Math.max(e.capacity - cupos[e.idEvents].vendidas, 0)} de ${e.capacity} · Consumo ${e.consumo === 1 ? 'sí' : 'no'}`
               : `Aforo ${e.capacity} · Consumo ${e.consumo === 1 ? 'sí' : 'no'}`,
-            entradas,
+            entradas: e.ticketeraUrl ? [] : entradas,
             imagen: e.flyer || e.image1,
             disponible: e.status === 1,
-            estado: cupos[e.idEvents] && cupos[e.idEvents].vendidas >= e.capacity ? 'SOLD OUT' : e.status === 1 ? 'Activo' : 'Inactivo',
+            estado: !e.ticketeraUrl && cupos[e.idEvents] && cupos[e.idEvents].vendidas >= e.capacity ? 'SOLD OUT' : e.status === 1 ? 'Activo' : 'Inactivo',
             categoria: isPastEvent(e) ? 'Pasados' : 'Próximos',
             // Los más recientes primero
             orden: -dia.getTime(),

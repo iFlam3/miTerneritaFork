@@ -22,7 +22,8 @@ import {
   formatTime12,
   isPastEvent,
   parseEventDate,
-  stripHtml
+  stripHtml,
+  ticketeraHost
 } from '../../@core/utils/event-utils';
 
 import { CapFirstPipe } from '../../shared/pipes/cap-first.pipe';
@@ -69,6 +70,9 @@ export class EventComponent implements OnInit {
     const prices = this.tickets().map(t => Number(t.price)).filter(p => !Number.isNaN(p));
     return prices.length ? Math.min(...prices) : null;
   });
+  /** Entradas en una ticketera externa: aquí solo se asegura el consumo. */
+  externa = computed(() => !!this.event()?.ticketeraUrl);
+  ticketera = computed(() => ticketeraHost(this.event()?.ticketeraUrl));
 
   constructor() {
     // Vista previa al compartir y ficha de evento para Google (con precios cuando cargan las entradas).
@@ -97,7 +101,7 @@ export class EventComponent implements OnInit {
           image: [image],
           location: { '@type': 'Place', name: VENUE.name, address: ADDRESS },
           organizer: { '@type': 'Organization', name: VENUE.name, url: origin + '/' },
-          ...(prices.length && !this.isPast()
+          ...(prices.length && !this.isPast() && !ev.ticketeraUrl
             ? {
                 offers: {
                   '@type': 'AggregateOffer',
@@ -180,6 +184,11 @@ export class EventComponent implements OnInit {
 
   goToEventTicket(idEvents: number) {
     this.router.navigate(['/home/event', idEvents, 'ticket']);
+  }
+
+  /** Ticketera externa: directo a la carta (sin entradas ni apartado). El AuthGuard pide la sesión. */
+  asegurarConsumo(idEvents: number) {
+    this.router.navigate(['/home/event', idEvents, 'ticket', 'consume']);
   }
 
   async share() {

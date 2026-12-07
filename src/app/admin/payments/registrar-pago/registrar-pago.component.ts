@@ -14,7 +14,7 @@ import { SalonService } from '../../../@core/services/salon.service';
 import { TasaService } from '../../../@core/services/tasa.service';
 import { TicketsService } from '../../../@core/services/tickets.service';
 import { UsersService } from '../../../@core/services/users.service';
-import { byDateAsc, eventImage, formatTime12, isPastEvent, parseEventDate } from '../../../@core/utils/event-utils';
+import { byDateAsc, eventImage, formatTime12, isPastEvent, parseEventDate, ticketeraHost } from '../../../@core/utils/event-utils';
 import { BANKS } from '../../../pages/payment/payment.component';
 import { PlanoSalonComponent } from '../../../shared/components/plano-salon/plano-salon.component';
 import { TokenService } from '../../../@core/services/token.service';
@@ -24,6 +24,8 @@ import { environment } from '../../../../environments/environment.developer';
 const mesaDe = (asiento: string) => parseInt(asiento, 10);
 /** Tope de entradas por registro asistido (la web limita a 10 por compra). */
 const MAX_ENTRADAS = 50;
+/** Ticketera externa: personas por compra de consumo (el backend valida 1..10). */
+const MAX_PERSONAS = 10;
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TELEFONO = /^[0-9+\s-]{7,15}$/;
 
@@ -107,6 +109,9 @@ export class RegistrarPagoComponent implements OnInit, OnDestroy {
   // ---------- 2. Evento ----------
   readonly eventos = signal<Event[]>([]);
   readonly evento = signal<Event | null>(null);
+  /** Entradas en una ticketera externa: aquí no se venden, solo consumo con mínimo por persona. */
+  readonly externa = computed(() => !!this.evento()?.ticketeraUrl);
+  readonly ticketera = computed(() => ticketeraHost(this.evento()?.ticketeraUrl));
 
   // ---------- 3. Mesas y asientos ----------
   readonly tickets = signal<Ticket[]>([]);
@@ -153,6 +158,20 @@ export class RegistrarPagoComponent implements OnInit, OnDestroy {
       .filter(p => this.qty(p) > 0)
       .map(p => ({ idFood: p.idFood, idDrinks: p.idDrinks, nombre: p.nombre, cantidad: this.qty(p), total: this.qty(p) * p.precioUsd }))
   );
+  readonly totalConsumo = computed(() => this.lineasConsumo().reduce((s, l) => s + l.total, 0));
+
+  // Ticketera externa: personas (1..10) y consumo mínimo por persona (el back lo exige).
+  readonly maxPersonas = MAX_PERSONAS;
+  readonly personas = signal(1);
+  readonly minimoPorPersona = computed(() => this.menu()?.minimoPorPersona ?? 0);
+  /** Mínimo en USD para las personas elegidas. */
+  readonly minimo = computed(() => this.minimoPorPersona() * this.personas());
+  /** Lo que falta para el mínimo, en centavos exactos (el back compara en centavos). */
+  readonly faltante = computed(() => Math.max(Math.round((this.minimo() - this.totalConsumo()) * 100) / 100, 0));
+  /** Hay consumo y cubre el mínimo. */
+  readonly consumoListo = computed(() => this.lineasConsumo().length > 0 && this.faltante() === 0);
+  /** Relleno de la barra, 0..100. */
+  readonly avance = computed(() => (this.minimo() ? Math.min(100, (this.totalConsumo() / this.minimo()) * 100) : 100));
 
   // ---------- 5. Pago ----------
   readonly metodo = signal<Metodo>('Efectivo');
@@ -169,12 +188,18 @@ export class RegistrarPagoComponent implements OnInit, OnDestroy {
 
   // ---------- Totales ----------
   readonly totalUsd = computed(
-    () => this.entradas().reduce((s, e) => s + e.total, 0) + this.lineasConsumo().reduce((s, l) => s + l.total, 0)
+    () => this.entradas().reduce((s, e) => s + e.total, 0) + this.totalConsumo()
   );
   readonly totalBs = computed(() => {
     const t = this.tasa()?.valor ?? 0;
     return t ? this.totalUsd() * t : null;
   });
+
+  /** USD a Bs a la tasa BCV; null sin tasa (entonces solo REF). */
+  bs(usd: number) {
+    const t = this.tasa()?.valor ?? 0;
+    return t ? usd * t : null;
+  }
 
   // ---------- 6. Registro ----------
   readonly registrando = signal(false);
@@ -184,9 +209,10 @@ export class RegistrarPagoComponent implements OnInit, OnDestroy {
   readonly puedeSeguir = computed(() => {
     switch (this.paso()) {
       case 0: return this.clienteListo();
-      case 1: return !!this.evento() && this.tickets().length > 0;
-      case 2: return this.totalEntradasN() > 0;
-      case 3: return true;
+      // Ticketera externa: sin entradas; el paso 3 elige personas y el consumo debe cubrir el mínimo.
+      case 1: return !!this.evento() && (this.externa() || this.tickets().length > 0);
+      case 2: return this.externa() || this.totalEntradasN() > 0;
+      case 3: return !this.externa() || this.consumoListo();
       case 4: return this.pagoListo();
       default: return false;
     }
@@ -220,7 +246,8 @@ export class RegistrarPagoComponent implements OnInit, OnDestroy {
   siguiente() {
     if (!this.puedeSeguir() || this.apartando()) return;
     // Al salir del mapa se apartan los puestos (y el cupo) mientras se termina el registro.
-    if (this.paso() === 2) {
+    // Ticketera externa: no hay cupo ni puestos que apartar (el back rechaza reservar).
+    if (this.paso() === 2 && !this.externa()) {
       this.apartando.set(true);
       this.eventsService.reservar(this.evento()!.idEvents, this.totalEntradasN(), this.asientosOrdenados()).subscribe({
         next: r => {
@@ -302,6 +329,7 @@ export class RegistrarPagoComponent implements OnInit, OnDestroy {
     this.cantidadesSueltas.set({});
     this.menu.set(null);
     this.carrito.set({});
+    this.personas.set(1);
     this.ticketsService
       .getTicktesByEvent(e.idEvents)
       .pipe(catchError(() => of([] as Ticket[])))
@@ -401,6 +429,10 @@ export class RegistrarPagoComponent implements OnInit, OnDestroy {
     this.carrito.update(c => ({ ...c, [k]: Math.min(Math.max((c[k] ?? 0) + delta, 0), 50) }));
   }
 
+  cambiarPersonas(delta: number) {
+    this.personas.update(n => Math.min(Math.max(n + delta, 1), MAX_PERSONAS));
+  }
+
   // ---------- 6. Registrar ----------
   registrar() {
     if (this.registrando()) return;
@@ -443,6 +475,12 @@ export class RegistrarPagoComponent implements OnInit, OnDestroy {
       asientos: this.asientosOrdenados()
     };
     if (m !== 'Efectivo' && this.fecha()) payload['fechaTransferencia'] = this.fecha();
+    // Ticketera externa: solo consumo; sin entradas ni puestos, y el back exige las personas.
+    if (this.externa()) {
+      delete payload['items'];
+      delete payload['asientos'];
+      payload['personas'] = this.personas();
+    }
 
     this.payments.createPayment(payload).subscribe({
       next: (pago: any) => {
@@ -476,7 +514,10 @@ export class RegistrarPagoComponent implements OnInit, OnDestroy {
     const r = this.resultado();
     if (!r) return '';
     const texto = encodeURIComponent(
-      `Hola ${this.datosCliente().name}, esta es tu entrada para ${this.evento()?.name} en Mi Ternerita House. Muéstrala en la puerta: ${r.url}`
+      this.externa()
+        ? `Hola ${this.datosCliente().name}, este es tu QR de consumo para ${this.evento()?.name} en Mi Ternerita House. ` +
+            `La entrada se compra aparte en ${this.ticketera()} y te la pedirán en la puerta. Tu QR: ${r.url}`
+        : `Hola ${this.datosCliente().name}, esta es tu entrada para ${this.evento()?.name} en Mi Ternerita House. Muéstrala en la puerta: ${r.url}`
     );
     let tel = (r.telefono ?? '').replace(/\D/g, '');
     if (tel.startsWith('0')) tel = '58' + tel.slice(1);
@@ -499,7 +540,7 @@ export class RegistrarPagoComponent implements OnInit, OnDestroy {
     if (!r?.url) return;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Tu entrada · Mi Ternerita House', url: r.url });
+        await navigator.share({ title: this.externa() ? 'Tu QR de consumo · Mi Ternerita House' : 'Tu entrada · Mi Ternerita House', url: r.url });
       } catch {
         /* cancelado */
       }

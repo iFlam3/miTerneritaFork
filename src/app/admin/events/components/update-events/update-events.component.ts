@@ -2,7 +2,7 @@ import { CapacidadCampoComponent } from '../../../../shared/components/capacidad
 import { DropFilesDirective } from '../../../../shared/directives/drop-files.directive';
 import { cierreVentaIso, partirCierreVenta } from '../../../../@core/utils/event-utils';
 import { Component, inject, OnInit, viewChild } from '@angular/core';
-import { switchMap } from 'rxjs';
+import { of, switchMap } from 'rxjs';
 import { EventTicketsComponent } from '../event-tickets/event-tickets.component';
 import { EventPhotosComponent } from '../event-photos/event-photos.component';
 import { parseEventDate } from '../../../../@core/utils/event-utils';
@@ -14,7 +14,7 @@ import { EditorModule } from 'primeng/editor';
 import { MessageService } from 'primeng/api';
 import { FormBuilder, FormControl, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
-import { FormEvent } from '../../../../@core/models/forms/form-events';
+import { FormEvent, seguirTicketera, URL_TICKETERA } from '../../../../@core/models/forms/form-events';
 import { environment } from '../../../../../environments/environment.developer';
 import { SelectModule } from 'primeng/select';
 import { ToggleSwitch } from 'primeng/toggleswitch';
@@ -100,8 +100,14 @@ export class UpdateEventsComponent implements OnInit{
     image3: new FormControl<File | null>(null),
     status: new FormControl<number | null>(1, { nonNullable: true }),
     consumo: new FormControl<number | null>(null),
-    category: new FormControl<string>('evento', { nonNullable: true })
+    category: new FormControl<string>('evento', { nonNullable: true }),
+    ticketeraUrl: new FormControl('', { nonNullable: true, validators: URL_TICKETERA })
   });
+
+  /** Con URL de ticketera: sin entradas ni aforo, consumo encendido y fijo. */
+  readonly externa = seguirTicketera(this.updateEventsForm);
+  /** Para enviar '' solo si el evento tenía ticketera y se borró. */
+  private readonly ticketeraInicial = (this.event.ticketeraUrl ?? '').trim();
 
   ngOnInit() {
     this.updateEventsForm.patchValue(this.event);
@@ -192,6 +198,11 @@ onSubmit() {
   delete formValue.cierreFecha;
   delete formValue.cierreHora;
   if (cierreVenta) (formValue as Record<string, unknown>)['cierreVenta'] = cierreVenta;
+  // Ticketera externa: la URL, '' si se borró, o nada (un evento normal no cambia su petición).
+  const url = (formValue.ticketeraUrl ?? '').trim();
+  delete formValue.ticketeraUrl;
+  const ticketera = url || (this.ticketeraInicial ? '' : null);
+  if (url) formValue.consumo = 1;
   const fileControls = ['flyer', 'image1', 'image2', 'image3'] as const;
   const hasFiles = fileControls.some((key) => formValue[key] instanceof File);
 
@@ -219,6 +230,7 @@ onSubmit() {
         formData.append(key, String(value));
       }
     });
+    if (ticketera !== null) formData.append('ticketeraUrl', ticketera);
 
 
     this.eventsService.updateEvent(this.event.idEvents, formData).pipe(this.guardarEntradas()).subscribe({
@@ -253,6 +265,7 @@ onSubmit() {
         delete jsonBody[key];
       }
     });
+    if (ticketera !== null) jsonBody.ticketeraUrl = ticketera;
 
 
     this.eventsService.updateEventJson(this.event.idEvents, jsonBody).pipe(this.guardarEntradas()).subscribe({
@@ -276,8 +289,8 @@ onSubmit() {
   }
 }
 
-  /** Tras guardar el evento, sus entradas (crea las que falten). */
+  /** Tras guardar el evento, sus entradas (crea las que falten). Con ticketera externa no hay entradas. */
   private guardarEntradas() {
-    return switchMap(() => this.entradas().guardar(this.event.idEvents));
+    return switchMap(() => (this.externa() ? of(null) : this.entradas().guardar(this.event.idEvents)));
   }
 }

@@ -770,6 +770,25 @@
   background: var(--border);
 }
 
+// ---------- Aviso informativo (p. ej. la entrada se compra en una ticketera externa) ----------
+.tm-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  background: var(--primary-soft);
+  color: var(--text);
+  font-size: 0.9rem;
+  line-height: 1.45;
+
+  > .pi {
+    margin-top: 0.15rem;
+    color: var(--primary);
+  }
+}
+
 // ---------- Lista de definición (resúmenes de compra) ----------
 .tm-summary-row {
   display: flex;

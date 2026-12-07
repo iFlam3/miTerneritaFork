@@ -3,7 +3,7 @@
 </div>
 
 <div class="tm-container tm-flow">
-    <app-purchase-steps [current]="3" [eventId]="idEvents" />
+    <app-purchase-steps [current]="3" [eventId]="idEvents" [soloConsumo]="externa" [showTimer]="!externa" />
 
     <header class="tm-flow-head">
         <div>
@@ -177,7 +177,11 @@
                     </div>
                 </div>
 
-                <app-price-summary [entradas]="paymentData?.ticket ?? []" [consumo]="paymentData?.consumo ?? []" [asientos]="paymentData?.asientos ?? []" />
+                @if (externa) {
+                    <p class="tm-note"><i class="pi pi-info-circle" aria-hidden="true"></i> Las entradas se venden en {{ ticketera() }} y te las pedirán en la puerta. Aquí aseguras tu consumo.</p>
+                }
+
+                <app-price-summary [entradas]="paymentData?.ticket ?? []" [consumo]="paymentData?.consumo ?? []" [asientos]="paymentData?.asientos ?? []" [paraPersonas]="personas" />
             </div>
         </aside>
     </div>

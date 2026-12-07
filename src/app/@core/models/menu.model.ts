@@ -28,6 +28,10 @@ export interface MenuEvento {
   idEvents: number;
   consumo: boolean;
   secciones: SeccionMenu[];
+  /** Consumo mínimo en USD por persona: 10 en eventos con ticketera externa, 0 en el resto. */
+  minimoPorPersona?: number;
+  /** Evento con ticketera externa: aquí solo se compra consumo. */
+  ticketeraUrl?: string | null;
 }
 
 /** Lo que viaja de consumo a checkout y pago (history.state.consumo). */

@@ -79,6 +79,15 @@ export function byDateAsc(a: Event, b: Event) {
   return parseEventDate(a.date as any).getTime() - parseEventDate(b.date as any).getTime();
 }
 
+/** Dominio de la ticketera externa para mostrarlo ("ticketmaster.com"); "la ticketera" si la URL no se entiende. */
+export function ticketeraHost(url?: string | null): string {
+  try {
+    return new URL(url ?? '').hostname.replace(/^www\./, '') || 'la ticketera';
+  } catch {
+    return 'la ticketera';
+  }
+}
+
 /** Fecha y hora locales del cierre de venta -> ISO para el backend; null si falta alguna. */
 export const cierreVentaIso = (fecha?: string, hora?: string): string | null =>
   fecha && hora ? new Date(`${fecha}T${hora}`).toISOString() : null;

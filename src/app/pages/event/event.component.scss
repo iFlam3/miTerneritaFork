@@ -477,3 +477,24 @@
     color: var(--danger);
   }
 }
+
+// Ticketera externa: aviso bajo los botones, enlace en la tarjeta y dominio largo en la barra móvil.
+.ticketera-nota {
+  margin-top: 1rem;
+  max-width: 56ch;
+}
+
+.ticketera-link {
+  margin-top: 0.6rem;
+}
+
+.mobile-ticketera {
+  min-width: 0;
+
+  strong {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

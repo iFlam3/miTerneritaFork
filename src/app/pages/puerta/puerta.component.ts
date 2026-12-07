@@ -8,7 +8,7 @@ import { Event as Evento } from '../../@core/models/event.model';
 import { User } from '../../@core/models/user.model';
 import { AuthService } from '../../@core/services/auth.service';
 import { uuid } from '../../@core/services/visitas.service';
-import { formatTime12, parseEventDate } from '../../@core/utils/event-utils';
+import { formatTime12, parseEventDate, ticketeraHost } from '../../@core/utils/event-utils';
 
 /** Respuestas de /code (CodeService del back). */
 interface Linea {
@@ -48,6 +48,8 @@ interface Ficha {
   consumo: { nombre: string; cantidad: number; total: number }[];
   asientos: string[];
   historial: Escaneo[];
+  /** Evento con ticketera externa: el QR es de consumo pre-pagado; la entrada se verifica aparte. */
+  ticketeraUrl?: string | null;
 }
 interface Resultado {
   tono: 'ok' | 'aviso' | 'error';
@@ -179,6 +181,7 @@ export class PuertaComponent implements OnDestroy {
 
   readonly fechaEvento = parseEventDate;
   readonly hora = formatTime12;
+  readonly ticketera = ticketeraHost;
 
   private readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
   private readonly codigo = viewChild<ElementRef<HTMLInputElement>>('codigo');
@@ -418,11 +421,12 @@ export class PuertaComponent implements OnDestroy {
     this.fase.set('pasando');
     this.errorFicha.set('');
     this.http
-      .post<{ totalAprobadas: number; idScan: number }>(`${this.api}/code/redeem`, { token: this.token, idEvents, entradas, scanId: this.scanId })
+      .post<{ totalAprobadas: number; idScan: number; ticketeraUrl?: string | null }>(`${this.api}/code/redeem`, { token: this.token, idEvents, entradas, scanId: this.scanId })
       .subscribe({
         next: r => {
           const n = r.totalAprobadas;
-          this.resultado.set({ tono: 'ok', titulo: `Pasan ${n} ${n === 1 ? 'entrada' : 'entradas'}`, detalle: ficha.buyerName, idScan: r.idScan });
+          const unidad = r.ticketeraUrl ? (n === 1 ? 'persona' : 'personas') : n === 1 ? 'entrada' : 'entradas';
+          this.resultado.set({ tono: 'ok', titulo: `Pasan ${n} ${unidad}`, detalle: ficha.buyerName, idScan: r.idScan });
           this.fase.set('resultado');
           this.avisar(true);
           this.cargarHistorial();

@@ -11,7 +11,10 @@
 
     <ul class="next">
         <li><i class="pi pi-shield"></i> Validamos tu transferencia</li>
-        <li><i class="pi pi-envelope"></i> Recibirás tus entradas por correo en un máximo de 24 horas hábiles</li>
+        <li><i class="pi pi-envelope"></i> Recibirás {{ ticketera ? 'tu QR de consumo' : 'tus entradas' }} por correo en un máximo de 24 horas hábiles</li>
+        @if (ticketera) {
+            <li><i class="pi pi-ticket"></i> La entrada se compra aparte en {{ ticketera }}: te la pedirán en la puerta</li>
+        }
     </ul>
 
     <button type="button" class="tm-btn tm-btn--primary tm-btn--block tm-btn--lg" (click)="goToHome()">Volver al inicio</button>

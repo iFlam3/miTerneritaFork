@@ -10,7 +10,7 @@
             <div class="adm-field">
                 <label for="ev-tipo">Tipo de evento</label>
                 <p-select inputId="ev-tipo" [options]="categorias" optionLabel="label" optionValue="value" formControlName="category" appendTo="body" />
-                <p class="adm-hint">Solo los conciertos muestran el mapa del salón.</p>
+                <p class="adm-hint">{{ externa() ? 'Con ticketera externa no se muestra el mapa del salón.' : 'Solo los conciertos muestran el mapa del salón.' }}</p>
             </div>
 
             <div class="adm-field">
@@ -39,14 +39,27 @@
                 <p class="adm-hint">Desde ese momento no se apartan ni compran entradas. Vacío: sin cierre.</p>
             </div>
 
-            <app-capacidad-campo [control]="updateEventsForm.controls.capacity" [category]="updateEventsForm.controls.category.value" />
+            <div class="adm-field adm-full">
+                <label for="ev-ticketera">Ticketera externa (URL)</label>
+                <input pInputText id="ev-ticketera" type="url" inputmode="url" formControlName="ticketeraUrl" maxlength="500" placeholder="https://" autocomplete="off" autocapitalize="none" spellcheck="false" />
+                @if (updateEventsForm.controls.ticketeraUrl.invalid && updateEventsForm.controls.ticketeraUrl.touched) {
+                    <p class="adm-error">Escribe la dirección completa, empezando por https://</p>
+                } @else {
+                    <p class="adm-hint">Si la llenas, la web no vende entradas para este evento: solo consumo.</p>
+                }
+            </div>
+
+            <!-- Con ticketera externa el aforo no se usa: se oculta y conserva su valor -->
+            @if (!externa()) {
+                <app-capacidad-campo [control]="updateEventsForm.controls.capacity" [category]="updateEventsForm.controls.category.value" />
+            }
         </div>
 
         <div class="adm-grid">
             <label class="adm-switch" for="ev-consumo">
                 <span>
                     <strong>Venta de consumo</strong>
-                    <small>Se puede apartar comida y bebida al comprar.</small>
+                    <small>{{ externa() ? 'Siempre activa con ticketera externa: es lo único que se vende aquí.' : 'Se puede apartar comida y bebida al comprar.' }}</small>
                 </span>
                 <p-toggleswitch inputId="ev-consumo" formControlName="consumo" [trueValue]="1" [falseValue]="0" />
             </label>
@@ -61,7 +74,7 @@
         </div>
     </section>
 
-    <app-event-tickets #entradas [idEvents]="event.idEvents" [category]="updateEventsForm.controls.category.value" />
+    <app-event-tickets #entradas [hidden]="externa()" [idEvents]="event.idEvents" [category]="updateEventsForm.controls.category.value" />
 
     <section class="adm-section">
         <h3>Descripción</h3>
@@ -101,6 +114,6 @@
 
     <div class="adm-actions">
         <button type="button" class="adm-btn adm-btn--ghost" (click)="cerrar()">Cancelar</button>
-        <button type="submit" class="adm-btn" [disabled]="updateEventsForm.invalid || !entradas.valido()">Guardar cambios</button>
+        <button type="submit" class="adm-btn" [disabled]="updateEventsForm.invalid || (!externa() && !entradas.valido())">Guardar cambios</button>
     </div>
 </form>

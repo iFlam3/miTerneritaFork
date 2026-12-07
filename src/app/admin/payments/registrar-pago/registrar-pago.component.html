@@ -12,7 +12,7 @@
                 <li [class.hecho]="i < paso()" [class.actual]="i === paso()">
                     <button type="button" (click)="irA(i)" [disabled]="i >= paso()" [attr.aria-current]="i === paso() ? 'step' : null">
                         <span class="num">@if (i < paso()) { <i class="pi pi-check"></i> } @else { {{ i + 1 }} }</span>
-                        <span class="txt">{{ p }}</span>
+                        <span class="txt">{{ i === 2 && externa() ? 'Personas' : p }}</span>
                     </button>
                 </li>
             }
@@ -23,7 +23,8 @@
     <!-- Una tarjeta por paso: entra por la derecha al avanzar y por la izquierda al volver -->
     @for (p of [paso()]; track p) {
         <section class="rp-card" [class.atras]="dir() === 'atras'">
-            @switch (p) {
+            <!-- Ticketera externa: el paso 3 elige personas en vez de mesas y entradas -->
+            @switch (p === 2 && externa() ? 'personas' : p) {
                 <!-- ============ 1. CLIENTE ============ -->
                 @case (0) {
                     <h2><span>1</span> ¿Para quién es la compra?</h2>
@@ -80,12 +81,15 @@
                                     <span class="info">
                                         <strong>{{ e.name }}</strong>
                                         <small>{{ dia(e) | date: "EEE d 'de' MMM" }} · {{ hora(e) }}</small>
+                                        @if (e.ticketeraUrl) { <small class="solo">Solo consumo</small> }
                                     </span>
                                     @if (evento()?.idEvents === e.idEvents) { <i class="pi pi-check-circle marca"></i> }
                                 </button>
                             }
                         </div>
-                        @if (evento() && !tickets().length) {
+                        @if (externa()) {
+                            <p class="rp-aviso"><i class="pi pi-ticket"></i> <span>Las entradas de este evento se venden en <b>{{ ticketera() }}</b>. Aquí solo se registra el consumo pre-pagado, con un mínimo por persona.</span></p>
+                        } @else if (evento() && !tickets().length) {
                             <p class="rp-aviso">Este evento no tiene entradas a la venta.</p>
                         }
                     } @else {
@@ -124,9 +128,44 @@
                     </div>
                 }
 
+                <!-- ============ 3. PERSONAS (ticketera externa) ============ -->
+                @case ('personas') {
+                    <h2 id="rp-personas"><span>3</span> ¿Para cuántas personas?</h2>
+                    <p class="rp-aviso"><i class="pi pi-ticket"></i> <span>La entrada se compra aparte en <b>{{ ticketera() }}</b> y se la pedirán en la puerta. Aquí se registra solo el consumo.</span></p>
+                    <div class="rp-personas" role="group" aria-labelledby="rp-personas">
+                        <span class="rp-stepper">
+                            <button type="button" (click)="cambiarPersonas(-1)" [disabled]="personas() <= 1" aria-label="Una persona menos"><i class="pi pi-minus"></i></button>
+                            <output aria-live="polite">{{ personas() }}</output>
+                            <button type="button" (click)="cambiarPersonas(1)" [disabled]="personas() >= maxPersonas" aria-label="Una persona más"><i class="pi pi-plus"></i></button>
+                        </span>
+                        <span>{{ personas() === 1 ? 'persona' : 'personas' }}</span>
+                    </div>
+                    @if (minimoPorPersona()) {
+                        <p class="rp-ayuda">Consumo mínimo REF {{ minimoPorPersona() | number: '1.2-2' }} por persona: <b>REF {{ minimo() | number: '1.2-2' }}</b>@if (bs(minimo()); as b) { (Bs {{ b | number: '1.2-2' }})}.</p>
+                    }
+                }
+
                 <!-- ============ 4. CONSUMO ============ -->
                 @case (3) {
-                    <h2><span>4</span> Consumo <em>(opcional)</em></h2>
+                    <h2><span>4</span> Consumo @if (!externa()) { <em>(opcional)</em> }</h2>
+                    @if (externa() && minimo()) {
+                        <div class="rp-minimo" [class.is-ok]="faltante() === 0">
+                            <p class="cifras">
+                                <span><b>REF {{ totalConsumo() | number: '1.2-2' }}</b> de REF {{ minimo() | number: '1.2-2' }} mínimo · {{ personas() }} {{ personas() === 1 ? 'persona' : 'personas' }}
+                                    <button type="button" class="rp-link" (click)="irA(2)">Cambiar</button></span>
+                                @if (bs(minimo()); as minimoBs) { <small>Bs {{ bs(totalConsumo()) | number: '1.2-2' }} de Bs {{ minimoBs | number: '1.2-2' }}</small> }
+                            </p>
+                            <div class="barra" role="progressbar" aria-label="Consumo mínimo" aria-valuemin="0" [attr.aria-valuemax]="minimo()" [attr.aria-valuenow]="minimo() - faltante()"
+                                [attr.aria-valuetext]="'REF ' + (totalConsumo() | number: '1.2-2') + ' de REF ' + (minimo() | number: '1.2-2') + ' mínimo'"><span [style.width.%]="avance()"></span></div>
+                            <p class="estado" aria-live="polite">
+                                @if (faltante() === 0) {
+                                    <i class="pi pi-check-circle" aria-hidden="true"></i> Mínimo cubierto
+                                } @else {
+                                    Faltan REF {{ faltante() | number: '1.2-2' }}@if (bs(faltante()); as faltanteBs) { (Bs {{ faltanteBs | number: '1.2-2' }})}
+                                }
+                            </p>
+                        </div>
+                    }
                     @if (menu(); as m) {
                         @for (s of m.secciones; track s.nombre) {
                             <h3 class="rp-sub">{{ s.nombre }}</h3>
@@ -143,6 +182,8 @@
                                 }
                             </ul>
                         }
+                    } @else if (externa()) {
+                        <p class="rp-vacio"><i class="pi pi-info-circle"></i> No se pudo cargar la carta de este evento. Sin consumo no se puede registrar.</p>
                     } @else {
                         <p class="rp-vacio"><i class="pi pi-info-circle"></i> Este evento no tiene consumo pre-ordenado. Puedes seguir.</p>
                     }
@@ -190,9 +231,15 @@
                                 @if (!cliente()?.id) { <small class="nuevo">Se creará como cliente nuevo</small> }</dd></div>
                         <div><dt>Evento <button type="button" class="rp-link" (click)="irA(1)">Editar</button></dt>
                             <dd>{{ evento()?.name }}<br /><small>{{ dia(evento()!) | date: "EEEE d 'de' MMMM" }} · {{ hora(evento()) }}</small></dd></div>
-                        <div><dt>Entradas <button type="button" class="rp-link" (click)="irA(2)">Editar</button></dt>
-                            <dd>@for (x of entradas(); track x.idTicket) { {{ x.cantidad }}× {{ x.nombre }} — ${{ x.total | number: '1.2-2' }}<br /> }
-                                @if (asientos().length) { <small>Puestos: {{ asientosOrdenados().join(', ') }}</small> }</dd></div>
+                        @if (externa()) {
+                            <div><dt>Personas <button type="button" class="rp-link" (click)="irA(2)">Editar</button></dt>
+                                <dd>Consumo para {{ personas() }} {{ personas() === 1 ? 'persona' : 'personas' }}<br />
+                                    <small>La entrada se compra aparte en {{ ticketera() }}</small></dd></div>
+                        } @else {
+                            <div><dt>Entradas <button type="button" class="rp-link" (click)="irA(2)">Editar</button></dt>
+                                <dd>@for (x of entradas(); track x.idTicket) { {{ x.cantidad }}× {{ x.nombre }} — ${{ x.total | number: '1.2-2' }}<br /> }
+                                    @if (asientos().length) { <small>Puestos: {{ asientosOrdenados().join(', ') }}</small> }</dd></div>
+                        }
                         <div><dt>Consumo <button type="button" class="rp-link" (click)="irA(3)">Editar</button></dt>
                             <dd>@for (l of lineasConsumo(); track l.nombre) { {{ l.cantidad }}× {{ l.nombre }} — ${{ l.total | number: '1.2-2' }}<br /> } @empty { <span class="tm-muted">Sin consumo</span> }</dd></div>
                         <div><dt>Pago <button type="button" class="rp-link" (click)="irA(4)">Editar</button></dt>
@@ -208,7 +255,10 @@
                         <div class="rp-listo">
                             <span class="ok"><i class="pi pi-check"></i></span>
                             <h2>Pago registrado</h2>
-                            <p>N° {{ r.noDocumento }} · aprobado. {{ datosCliente().name }} ya tiene su entrada para <b>{{ evento()?.name }}</b>.</p>
+                            <p>N° {{ r.noDocumento }} · aprobado. {{ datosCliente().name }} ya tiene su {{ externa() ? 'QR de consumo' : 'entrada' }} para <b>{{ evento()?.name }}</b>.</p>
+                            @if (externa()) {
+                                <p class="rp-aviso"><i class="pi pi-ticket"></i> <span>La entrada se compra aparte en <b>{{ ticketera() }}</b>: se la pedirán en la puerta.</span></p>
+                            }
                             <p class="rp-correo">
                                 @if (r.correo) { <i class="pi pi-envelope"></i> QR enviado a <b>{{ r.correo }}</b> }
                                 @else { <i class="pi pi-info-circle"></i> Sin correo: comparte la entrada por otro medio. }
@@ -245,7 +295,7 @@
                     @if (apartando()) { <i class="pi pi-spin pi-spinner"></i> Apartando } @else { Siguiente <i class="pi pi-arrow-right"></i> }
                 </button>
             } @else {
-                <button type="button" class="tm-btn tm-btn--primary" (click)="registrar()" [disabled]="registrando()">
+                <button type="button" class="tm-btn tm-btn--primary" (click)="registrar()" [disabled]="registrando() || (externa() && !consumoListo())">
                     <i class="pi" [class.pi-check]="!registrando()" [class.pi-spinner]="registrando()" [class.pi-spin]="registrando()"></i> Registrar
                 </button>
             }

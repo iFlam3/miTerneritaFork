@@ -16,7 +16,8 @@ import {
   formatTime12,
   isPastEvent,
   parseEventDate,
-  stripHtml
+  stripHtml,
+  ticketeraHost
 } from '../../@core/utils/event-utils';
 import { SpacesGalleryComponent } from '../../shared/components/spaces-gallery/spaces-gallery.component';
 import { PartnersMarqueeComponent } from '../../shared/components/partners-marquee/partners-marquee.component';
@@ -36,6 +37,8 @@ interface EventView extends Event {
   flyerUrl: string;
   bannerUrl: string;
   minPrice: number | null;
+  /** Dominio de la ticketera externa (aquí solo consumo); null en eventos normales. */
+  ticketera: string | null;
 }
 
 import { CapFirstPipe } from '../../shared/pipes/cap-first.pipe';
@@ -92,8 +95,9 @@ export class HomeComponent implements OnInit {
       .slice(0, 12)
   );
   concerts = computed(() => this.upcoming().filter(e => e.category === 'concierto'));
-  /** El primero va destacado con el mapa del salón; estos son los siguientes. */
-  otherConcerts = computed(() => this.concerts().slice(1));
+  /** El primero con entradas propias va destacado con el mapa del salón (como /concierto); estos son los demás. */
+  featuredConcert = computed(() => this.concerts().find(e => !e.ticketera) ?? null);
+  otherConcerts = computed(() => this.concerts().filter(e => e !== this.featuredConcert()));
   heroSlides = computed(() => this.upcoming().slice(0, 6));
 
   // ---------- Filtros ----------
@@ -232,6 +236,11 @@ export class HomeComponent implements OnInit {
     this.router.navigate(['/home/event', id, 'ticket']);
   }
 
+  /** Ticketera externa: directo a la carta (sin entradas ni apartado). */
+  asegurarConsumo(id: number) {
+    this.router.navigate(['/home/event', id, 'ticket', 'consume']);
+  }
+
   private toView(e: Event): EventView {
     const category = eventCategory(e);
     return {
@@ -244,7 +253,8 @@ export class HomeComponent implements OnInit {
       excerpt: stripHtml(e.description ?? ''),
       flyerUrl: eventImage(e.flyer || e.image1 || e.image3) || FALLBACK_IMG,
       bannerUrl: eventImage(e.image3 || e.image1 || e.flyer) || FALLBACK_IMG,
-      minPrice: this.prices().get(e.idEvents) ?? null
+      minPrice: e.ticketeraUrl ? null : this.prices().get(e.idEvents) ?? null,
+      ticketera: e.ticketeraUrl ? ticketeraHost(e.ticketeraUrl) : null
     };
   }
 

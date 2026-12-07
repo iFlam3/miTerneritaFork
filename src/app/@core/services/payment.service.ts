@@ -18,7 +18,8 @@ export interface ReporteEvento {
 export interface EntradaPublica {
   noDocumento: string;
   cliente: string;
-  evento: { nombre: string; fecha: string; hora: string; salon: string | null };
+  /** ticketeraUrl: si el back la envía, es un QR de consumo (la entrada se compra aparte). */
+  evento: { nombre: string; fecha: string; hora: string; salon: string | null; ticketeraUrl?: string | null };
   entradas: { nombre: string; cantidad: number }[];
   asientos: string[];
   /** PNG del QR como data URL. */

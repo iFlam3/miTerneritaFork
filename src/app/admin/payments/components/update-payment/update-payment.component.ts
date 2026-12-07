@@ -30,10 +30,13 @@ export class UpdatePaymentComponent implements OnInit, OnDestroy{
   apiDolar: string = environment.apiDolar;
   payment = this.dialogConfig.data.payment;
 
-  /** Entradas de la compra por tipo (sin las líneas borradas). */
+  /** Entradas de la compra por tipo (sin las líneas borradas). Con ticketera externa la línea "Consumo" cuenta personas. */
   readonly entradasCompradas = ((this.payment.paymentDetails ?? []) as any[])
     .filter(d => !d.isDeleted)
-    .map(d => ({ nombre: d.ticket?.name ?? 'Entrada', cantidad: d.ticketNum ?? 1, total: Number(d.total ?? 0) }));
+    .map(d => {
+      const nombre = d.ticket?.name ?? 'Entrada';
+      return { nombre: this.payment.idEvents?.ticketeraUrl ? `${nombre} (personas)` : nombre, cantidad: d.ticketNum ?? 1, total: Number(d.total ?? 0) };
+    });
 
   /** Comida y bebida pre-ordenadas: lo que hay que entregar en barra. */
   readonly consumo = ((this.payment.consumeDetails ?? []) as any[]).map(c => ({

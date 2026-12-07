@@ -34,4 +34,6 @@ export interface FormPayment {
   referencia: FormControl<string | null>;
   fechaTransferencia: FormControl<string | null>; // 'YYYY-MM-DD'
   items: FormControl<any[]>;
+  /** Evento con ticketera externa: personas del consumo (1..10). Sin items ni asientos. */
+  personas?: FormControl<number | null>;
 }

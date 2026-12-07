@@ -407,6 +407,89 @@
   }
 }
 
+// ---------- Ticketera externa: personas y consumo mínimo ----------
+.rp-evento .info .solo {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.rp-personas {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-weight: 700;
+
+  output {
+    min-width: 2ch;
+    font-size: 1.4rem;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+}
+
+.rp-minimo {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  font-variant-numeric: tabular-nums;
+
+  .cifras {
+    display: grid;
+    gap: 0.15rem;
+    margin: 0;
+
+    small {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+  }
+
+  .barra {
+    height: 10px;
+    overflow: hidden;
+    border-radius: var(--radius-pill);
+    background: var(--surface-3);
+
+    > span {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--primary);
+      transition: width var(--dur-slow) var(--ease-out);
+    }
+  }
+
+  .estado {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+
+  // Cubierto: verde y además el ícono y el texto "Mínimo cubierto" (no solo el color).
+  &.is-ok {
+    .barra > span {
+      background: var(--success);
+    }
+
+    .estado {
+      color: var(--success);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rp-minimo .barra > span {
+    transition: none;
+  }
+}
+
 // ---------- 5. Pago ----------
 .rp-metodos {
   display: grid;

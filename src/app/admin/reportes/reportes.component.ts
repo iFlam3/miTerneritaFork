@@ -6,7 +6,7 @@ import { catchError, of } from 'rxjs';
 import { EventsService } from '../../@core/services/events.service';
 import { PaymentService, ReporteEvento } from '../../@core/services/payment.service';
 import { Event } from '../../@core/models/event.model';
-import { byDateAsc, CATEGORY_LABEL, EventCategory, formatTime12, parseEventDate } from '../../@core/utils/event-utils';
+import { byDateAsc, CATEGORY_LABEL, EventCategory, formatTime12, parseEventDate, ticketeraHost } from '../../@core/utils/event-utils';
 
 /**
  * Reporte de ventas de un evento: entradas por tipo y consumo por producto
@@ -58,10 +58,16 @@ import { byDateAsc, CATEGORY_LABEL, EventCategory, formatTime12, parseEventDate 
                 </p>
               </div>
               <dl class="cifras">
-                <div><dt>Aforo</dt><dd>{{ r.evento.capacidad }}</dd></div>
-                <div><dt>Entradas emitidas</dt><dd>{{ r.evento.vendidas }}</dd></div>
-                <div><dt>Por fuera</dt><dd>{{ r.porFuera?.total ?? 0 }}</dd></div>
-                <div><dt>Restantes</dt><dd>{{ restantes() }}</dd></div>
+                @if (ticketera(); as host) {
+                  <!-- Ticketera externa: el aforo no es nuestro; la línea "Consumo" cuenta personas -->
+                  <div><dt>Entradas</dt><dd>En {{ host }}</dd></div>
+                  <div><dt>Personas con consumo</dt><dd>{{ r.evento.vendidas }}</dd></div>
+                } @else {
+                  <div><dt>Aforo</dt><dd>{{ r.evento.capacidad }}</dd></div>
+                  <div><dt>Entradas emitidas</dt><dd>{{ r.evento.vendidas }}</dd></div>
+                  <div><dt>Por fuera</dt><dd>{{ r.porFuera?.total ?? 0 }}</dd></div>
+                  <div><dt>Restantes</dt><dd>{{ restantes() }}</dd></div>
+                }
               </dl>
             </header>
 
@@ -71,9 +77,9 @@ import { byDateAsc, CATEGORY_LABEL, EventCategory, formatTime12, parseEventDate 
                 <ul class="lineas">
                   @for (l of r.entradas; track l.nombre) {
                     <li>
-                      <span class="nombre">{{ l.nombre }}</span>
+                      <span class="nombre">{{ ticketera() ? l.nombre + ' (personas)' : l.nombre }}</span>
                       <span class="puntos" aria-hidden="true"></span>
-                      <span class="cant">{{ l.cantidad }} {{ l.cantidad === 1 ? 'entrada' : 'entradas' }}</span>
+                      <span class="cant">{{ l.cantidad }} {{ ticketera() ? (l.cantidad === 1 ? 'persona' : 'personas') : l.cantidad === 1 ? 'entrada' : 'entradas' }}</span>
                       <strong>\${{ l.total | number: '1.2-2' }}</strong>
                     </li>
                   }
@@ -400,6 +406,11 @@ export class ReportesComponent {
   readonly error = signal('');
 
   readonly fechaReporte = computed(() => parseEventDate(this.reporte()?.evento.fecha));
+  /** Evento con ticketera externa: aquí solo se vendió consumo. Dominio de la ticketera o null. */
+  readonly ticketera = computed(() => {
+    const url = this.eventos().find(e => e.idEvents === this.idEvento())?.ticketeraUrl;
+    return url ? ticketeraHost(url) : null;
+  });
   readonly restantes = computed(() => {
     const e = this.reporte()?.evento;
     const fuera = this.reporte()?.porFuera?.total ?? 0;

@@ -85,7 +85,9 @@ export interface LineaResumen {
       <div class="fila">
         <span>
           Total a pagar
-          @if (personas()) {
+          @if (paraPersonas()) {
+            <small>Consumo para {{ paraPersonas() }} {{ paraPersonas() === 1 ? 'persona' : 'personas' }}</small>
+          } @else if (personas()) {
             <small>{{ personas() }} {{ personas() === 1 ? 'persona' : 'personas' }}</small>
           }
         </span>
@@ -308,6 +310,8 @@ export class PriceSummaryComponent {
   /** Muestra la X para quitar cada entrada (paso de entradas). */
   quitable = input(false);
   vacio = input('Aún no has elegido nada.');
+  /** Ticketera externa: personas del consumo pre-pagado (no hay entradas). 0 = no aplica. */
+  paraPersonas = input(0);
   quitar = output<number>();
 
   totalEntradas = computed(() => this.entradas().reduce((s, l) => s + l.total, 0));

@@ -9,7 +9,7 @@ import { MessageService } from 'primeng/api';
 import { DialogService, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { PaymentService } from '../../@core/services/payment.service';
 import { TimerServiceService } from '../../@core/services/timer-service.service';
-import { eventImage, formatTime12, parseEventDate } from '../../@core/utils/event-utils';
+import { eventImage, formatTime12, parseEventDate, ticketeraHost } from '../../@core/utils/event-utils';
 import { SucceededPaymentModalComponent } from '../../shared/components/succeeded-payment-modal/succeeded-payment-modal.component';
 import { PurchaseStepsComponent } from '../../shared/components/purchase-steps/purchase-steps.component';
 import { PriceSummaryComponent } from '../../shared/components/price-summary/price-summary.component';
@@ -79,7 +79,7 @@ export class PaymentComponent implements OnInit, OnDestroy {
   volver() {
     const d = this.paymentData ?? {};
     this.router.navigate(['/home/event', this.idEvents, 'ticket', 'checkout'], {
-      state: { selected: d.ticket ?? [], consumo: d.consumo ?? [], asientos: d.asientos ?? [] },
+      state: { selected: d.ticket ?? [], consumo: d.consumo ?? [], asientos: d.asientos ?? [], ...(this.externa ? { personas: this.personas } : {}) },
       replaceUrl: true
     });
   }
@@ -104,6 +104,9 @@ export class PaymentComponent implements OnInit, OnDestroy {
   /** Total en Bs a la tasa BCV del día (pago móvil). */
   totalBs = computed(() => this.tasaService.bs(this.total));
   paymentData: any;
+  /** Ticketera externa: personas del consumo pre-pagado. 0 = evento normal (con entradas). */
+  personas = 0;
+  externa = false;
   submitting = signal(false);
   method = signal<Method>('pagomovil');
 
@@ -112,6 +115,7 @@ export class PaymentComponent implements OnInit, OnDestroy {
   time = computed(() => formatTime12(this.event()?.time));
   flyer = computed(() => eventImage(this.event()?.flyer || this.event()?.image1) || 'assets/img/optimized/fondo1.webp');
   backdrop = computed(() => eventImage(this.event()?.image1 || this.event()?.image3) || this.flyer());
+  ticketera = computed(() => ticketeraHost(this.event()?.ticketeraUrl));
 
   paymentfForm = this.fb.group({
     idEvents: new FormControl<number | null>(null),
@@ -175,6 +179,8 @@ export class PaymentComponent implements OnInit, OnDestroy {
     }
 
     this.total = this.paymentData.total;
+    this.personas = Number(this.paymentData.personas) || 0;
+    this.externa = this.personas > 0;
     const items = (this.paymentData.ticket ?? []).map((t: any) => ({
       idTicket: Number(t.id),
       cantidad: Number(t.cantidad)
@@ -271,6 +277,9 @@ export class PaymentComponent implements OnInit, OnDestroy {
     const asientos: string[] = this.paymentData?.asientos ?? [];
     if (asientos.length) fd.append('asientos', JSON.stringify(asientos));
 
+    // Ticketera externa: sin items ni asientos; el back exige las personas del consumo (mínimo por persona).
+    if (this.externa) fd.append('personas', String(this.personas));
+
     // 2. Iterar solo los campos relevantes del formulario
     Object.entries(fv).forEach(([k, v]) => {
       if (v instanceof File) {
@@ -312,13 +321,16 @@ export class PaymentComponent implements OnInit, OnDestroy {
         this.ref = this.dialogService.open(SucceededPaymentModalComponent, {
           width: '440px',
           modal: true,
-          breakpoints: { '640px': '92vw' }
+          breakpoints: { '640px': '92vw' },
+          ...(this.externa ? { data: { ticketera: this.ticketera() } } : {})
         });
       },
       error: (err: any) => {
         console.error('Error al enviar pago:', err);
         this.submitting.set(false);
-        this.messageService.add({ severity: 'error', summary: 'Error', detail: 'No se pudo enviar el pago. Intenta de nuevo.' });
+        // Ticketera externa: el back explica el rechazo (p. ej. consumo bajo el mínimo).
+        const motivo = this.externa ? [err?.error?.message].flat().filter(Boolean).join(', ') : '';
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: motivo || 'No se pudo enviar el pago. Intenta de nuevo.' });
       }
     });
   }

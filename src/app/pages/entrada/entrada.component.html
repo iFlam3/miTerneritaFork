@@ -4,18 +4,25 @@
             <header>
                 <img src="assets/img/logo-264.webp" alt="" width="66" height="55" />
                 <div>
-                    <small>Mi Ternerita House</small>
+                    <small>Mi Ternerita House{{ ticketera() ? ' · QR de consumo' : '' }}</small>
                     <h1>{{ e.evento.nombre }}</h1>
                     <p>{{ dia() | date: "EEEE d 'de' MMMM, y" }} · {{ hora() }}@if (e.evento.salon) { · {{ e.evento.salon }} }</p>
                 </div>
             </header>
 
-            <img class="qr" [src]="e.qr" alt="Código QR de la entrada" width="300" height="300" />
+            <img class="qr" [src]="e.qr" [alt]="ticketera() ? 'Código QR de consumo' : 'Código QR de la entrada'" width="300" height="300" />
             <p class="ent-nota">Muestra este código en la puerta. También puedes entrar con tu cédula.</p>
+            @if (ticketera()) {
+                <p class="tm-note"><i class="pi pi-ticket" aria-hidden="true"></i> La entrada se compra aparte en {{ ticketera() }}: te la pedirán en la puerta.</p>
+            }
 
             <dl>
                 <div><dt>A nombre de</dt><dd>{{ e.cliente }}</dd></div>
-                <div><dt>Entradas</dt><dd>@for (x of e.entradas; track x.nombre) { {{ x.cantidad }}× {{ x.nombre }}<br /> }</dd></div>
+                @if (ticketera()) {
+                    <div><dt>Consumo para</dt><dd>{{ personas() }} {{ personas() === 1 ? 'persona' : 'personas' }}</dd></div>
+                } @else {
+                    <div><dt>Entradas</dt><dd>@for (x of e.entradas; track x.nombre) { {{ x.cantidad }}× {{ x.nombre }}<br /> }</dd></div>
+                }
                 @if (e.asientos.length) { <div><dt>Puestos</dt><dd class="puestos">{{ e.asientos.join(', ') }}</dd></div> }
                 <div><dt>N° de compra</dt><dd>{{ e.noDocumento }}</dd></div>
             </dl>

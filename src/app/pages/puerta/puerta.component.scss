@@ -292,6 +292,17 @@
   background: var(--warning-soft);
   color: var(--warning);
   font-weight: 700;
+
+  // Ticketera externa: QR de consumo, la entrada se verifica aparte.
+  &[data-tono='info'] {
+    border: 1px solid var(--primary);
+    background: var(--primary-soft);
+    color: var(--text);
+
+    .pi {
+      color: var(--primary);
+    }
+  }
 }
 
 .ficha-head {

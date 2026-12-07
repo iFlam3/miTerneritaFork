@@ -117,10 +117,10 @@ export class TicketComponent implements OnInit {
       return;
     }
 
-    // /concierto: el próximo concierto de la cartelera
+    // /concierto: el próximo concierto de la cartelera con entradas propias (no de ticketera externa)
     this.eventsService.getEvents().subscribe(events => {
       const next = (events ?? [])
-        .filter(e => e.status === 1 && !isPastEvent(e) && eventCategory(e) === 'concierto')
+        .filter(e => e.status === 1 && !isPastEvent(e) && eventCategory(e) === 'concierto' && !e.ticketeraUrl)
         .sort(byDateAsc)[0];
       if (next) {
         this.load(next.idEvents);
@@ -143,7 +143,14 @@ export class TicketComponent implements OnInit {
       });
 
     this.eventsService.getEventById(this.idEvent).subscribe({
-      next: event => this.event.set(event)
+      next: event => {
+        // Entradas en una ticketera externa: aquí no se venden; se va directo a la carta.
+        if (event.ticketeraUrl) {
+          this.router.navigate(['/home/event', event.idEvents, 'ticket', 'consume'], { replaceUrl: true });
+          return;
+        }
+        this.event.set(event);
+      }
     });
 
     this.refrescarSalon(true);

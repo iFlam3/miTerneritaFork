@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TimerComponent } from '../timer/timer.component';
 
@@ -8,8 +8,8 @@ import { TimerComponent } from '../timer/timer.component';
   imports: [RouterLink, TimerComponent],
   template: `
     <div class="bar">
-      <ol class="steps" [style.--progress]="current() / (steps.length - 1)">
-        @for (step of steps; track step; let i = $index) {
+      <ol class="steps" [style.--progress]="current() / (steps().length - 1)">
+        @for (step of steps(); track step; let i = $index) {
           <li [class.is-done]="i < current()" [class.is-current]="i === current()" [attr.aria-current]="i === current() ? 'step' : null">
             @if (i === 0 && eventId()) {
               <a class="dot" [routerLink]="['/home/event', eventId()]" aria-label="Volver al evento"><i class="pi pi-check"></i></a>
@@ -169,8 +169,10 @@ import { TimerComponent } from '../timer/timer.component';
   `
 })
 export class PurchaseStepsComponent {
-  readonly steps = ['Evento', 'Entradas', 'Tus datos', 'Pago'];
   current = input.required<number>();
   eventId = input<number | null>(null);
   showTimer = input(true);
+  /** Evento con ticketera externa: el segundo paso es el consumo (no hay entradas). */
+  soloConsumo = input(false);
+  readonly steps = computed(() => ['Evento', this.soloConsumo() ? 'Consumo' : 'Entradas', 'Tus datos', 'Pago']);
 }

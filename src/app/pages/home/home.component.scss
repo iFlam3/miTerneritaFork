@@ -682,6 +682,12 @@
   strong {
     font-size: 1.75rem;
   }
+
+  // Dominio de la ticketera externa: más largo que un precio.
+  .ticketera {
+    font-size: 1.1rem;
+    overflow-wrap: anywhere;
+  }
 }
 
 .panel-actions {

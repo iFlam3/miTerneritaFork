@@ -3,7 +3,7 @@ import { DropFilesDirective } from '../../../../shared/directives/drop-files.dir
 import { cierreVentaIso } from '../../../../@core/utils/event-utils';
 import { CommonModule } from '@angular/common';
 import { Component, inject, viewChild } from '@angular/core';
-import { switchMap } from 'rxjs';
+import { of, switchMap } from 'rxjs';
 import { EventTicketsComponent } from '../event-tickets/event-tickets.component';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -11,10 +11,17 @@ import { InputText } from 'primeng/inputtext';
 import { EventsService } from '../../../../@core/services/events.service';
 import { MessageService } from 'primeng/api';
 import { DynamicDialogRef } from 'primeng/dynamicdialog';
-import { FormEvent } from '../../../../@core/models/forms/form-events';
+import { FormEvent, seguirTicketera, URL_TICKETERA } from '../../../../@core/models/forms/form-events';
 import { EditorModule } from 'primeng/editor';
 import { SelectModule } from 'primeng/select';
 import { ToggleSwitch } from 'primeng/toggleswitch';
+
+/**
+ * Aforo que se envía al crear un evento con ticketera externa (el campo se oculta).
+ * El aforo lo controla la ticketera, pero el back exige capacity >= 1; un número
+ * holgado evita un SOLD OUT o un cupo falso si algo llega a contarlo.
+ */
+const AFORO_TICKETERA = 1000;
 
 @Component({
   selector: 'app-create-events',
@@ -76,8 +83,12 @@ export class CreateEventsComponent {
     image3: new FormControl<File | null>(null),
     status: new FormControl<number | null>(1, { nonNullable: true }),
     consumo: new FormControl<number | null>(null),
-    category: new FormControl<string>('evento', { nonNullable: true })
+    category: new FormControl<string>('evento', { nonNullable: true }),
+    ticketeraUrl: new FormControl('', { nonNullable: true, validators: URL_TICKETERA })
   });
+
+  /** Con URL de ticketera: sin entradas ni aforo, consumo encendido y fijo. */
+  readonly externa = seguirTicketera(this.eventsForm);
 
   /** Fotos del evento (image2 ya no se usa: no se muestra en la web). */
   readonly fotos = [
@@ -140,6 +151,15 @@ onSubmit() {
   delete fv.cierreFecha;
   delete fv.cierreHora;
   if (cierreVenta) (fv as Record<string, unknown>)['cierreVenta'] = cierreVenta;
+  // Ticketera externa: solo se envía si hay URL (un evento normal no cambia su petición).
+  const externa = this.externa();
+  if (externa) {
+    fv.ticketeraUrl = fv.ticketeraUrl!.trim();
+    fv.consumo = 1;
+    if (!(Number(fv.capacity) >= 1)) fv.capacity = AFORO_TICKETERA;
+  } else {
+    delete fv.ticketeraUrl;
+  }
   const fd = new FormData();
 
   // --- ARREGLO PARA 'DATE' Y 'TIME' (ISO 8601 ESTRICTO) ---
@@ -198,8 +218,8 @@ onSubmit() {
   });
 
 
-  // Las entradas necesitan el id del evento recién creado.
-  this.eventsService.createEvent(fd).pipe(switchMap((ev: any) => this.entradas().guardar(ev.idEvents))).subscribe({
+  // Las entradas necesitan el id del evento recién creado. Con ticketera externa no hay entradas.
+  this.eventsService.createEvent(fd).pipe(switchMap((ev: any) => (externa ? of(null) : this.entradas().guardar(ev.idEvents)))).subscribe({
     next: () => {
       this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Evento creado correctamente.' });
       Object.values(this.previewUrls).forEach(url => { if (url && url.startsWith('blob:')) URL.revokeObjectURL(url); });

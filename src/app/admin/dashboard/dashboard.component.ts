@@ -170,7 +170,8 @@ export class DashboardComponent implements OnInit {
       .slice(0, 4)
       .map(e => {
         const vendidas = this.vendidasPorEvento().get(e.idEvents) ?? 0;
-        const aforo = Number(e.capacity) || 0;
+        // Con ticketera externa el aforo no es nuestro: sin barra de vendidas.
+        const aforo = e.ticketeraUrl ? 0 : Number(e.capacity) || 0;
         return {
           ...e,
           day: parseEventDate(e.date),
